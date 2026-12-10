@@ -1,3 +1,4 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
 <title>Ryra & Co. Dashboard</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
@@ -154,6 +155,13 @@ tr:hover td{background:var(--sf2)}
   border:1px solid var(--border);border-radius:7px;padding:9px 12px;font-size:12px;
   color:var(--t1);box-shadow:0 4px 16px rgba(0,0,0,.12);line-height:1.6;
   transform:translate(-50%,-110%);white-space:nowrap;display:none}
+
+/* roas card */
+.roas-card{background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:18px;min-width:0;display:flex;flex-direction:column;gap:6px}
+.roas-val{font-family:'Space Grotesk',sans-serif;font-size:36px;font-weight:700;letter-spacing:-.5px;font-variant-numeric:tabular-nums;line-height:1}
+.roas-formula{font-size:11px;color:var(--t3);margin-top:2px}
+.roas-meta{font-size:12px;color:var(--t2);margin-top:8px}
+.roas-totals{font-size:12px;color:var(--t3);margin-top:4px}
 </style>
 
 <!-- Header -->
@@ -165,6 +173,7 @@ tr:hover td{background:var(--sf2)}
       <div class="leg-item"><div class="leg-dot" style="background:var(--myn)"></div>Myntra</div>
     </div>
     <div class="badge" id="badge"><span class="dot"></span><span id="badgeTxt">Not connected</span></div>
+    <button class="btn sec" id="changeUrlBtn" style="font-size:11px;padding:4px 10px">Change URL</button>
     <div class="ftabs" id="rangeTabs">
       <button class="ftab" data-range="7">7d</button>
       <button class="ftab" data-range="30">30d</button>
@@ -220,10 +229,34 @@ tr:hover td{background:var(--sf2)}
   <div class="chart-wrap"><svg id="barChart" height="220" style="width:100%;display:block"></svg></div>
 </div>
 
-<!-- Ads + Returns -->
+<!-- Myntra Ads -->
+<div class="sec-label">Myntra Ads</div>
+<div class="roas-card" id="roasCard" style="max-width:420px">
+  <div class="card-title">Ad ROAS — Myntra</div>
+  <div class="roas-val" id="roas-val"><div class="shimmer" style="width:80px;height:36px"></div></div>
+  <div class="roas-formula">ROAS = ad revenue ÷ ad spend</div>
+  <div class="roas-meta" id="roas-meta"><div class="shimmer" style="width:140px"></div></div>
+  <div class="roas-totals" id="roas-totals"></div>
+</div>
+
+<!-- Myntra Ad Spend Trend -->
+<div class="card" id="spendTrendCard" style="margin-top:12px">
+  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px">
+    <div class="card-title" style="margin-bottom:0">Myntra Ad Spend</div>
+    <div style="display:flex;gap:2px;background:var(--sf2);border-radius:5px;padding:2px">
+      <button class="ftab active" id="spendDayBtn" style="font-size:11px;padding:3px 9px" onclick="setSpendView('day')">Day</button>
+      <button class="ftab" id="spendWeekBtn" style="font-size:11px;padding:3px 9px" onclick="setSpendView('week')">Week</button>
+    </div>
+  </div>
+  <div style="font-size:11px;color:var(--t3);margin-bottom:10px">Gaps = days with no data. Not zero.</div>
+  <div class="chart-wrap"><svg id="spendChart" height="160" style="width:100%;display:block"></svg></div>
+  <div id="spend-summary" style="font-size:12px;color:var(--t3);margin-top:8px"></div>
+</div>
+
+<!-- Ads & Returns -->
 <div class="sec-label">Ads &amp; Returns</div>
-<div class="row2">
-  <div class="card">
+<div class="row3">
+  <div class="card" style="grid-column:span 2">
     <div class="card-title">Amazon Campaign Performance</div>
     <div class="tbl-wrap">
       <table><thead><tr>
@@ -232,14 +265,20 @@ tr:hover td{background:var(--sf2)}
       <tbody id="adsTbody"></tbody></table>
     </div>
   </div>
+</div>
+
+<!-- Returns row -->
+<div class="row2" style="margin-top:12px">
   <div class="card">
     <div class="card-title">Top Return Rate SKUs</div>
     <div class="tbl-wrap">
       <table><thead><tr>
-        <th>SKU</th><th>Ch</th><th class="r">Orders</th><th class="r">Returned</th><th>Return Rate</th>
+        <th>SKU</th><th>Ch</th><th class="r">Orders</th><th class="r">Return</th><th class="r">RTO</th><th>Return Rate</th>
       </tr></thead>
       <tbody id="retTbody"></tbody></table>
     </div>
+  </div>
+  <div class="card" style="display:flex;align-items:center;justify-content:center;color:var(--t3);font-size:13px" id="retPlaceholder">
   </div>
 </div>
 
@@ -293,7 +332,7 @@ tr:hover td{background:var(--sf2)}
 const PROXY_KEY = 'ryra_proxy_v2';
 let PROXY = '';
 let rangeDays = 45;
-let D = null; // all fetched data
+let D = null;
 
 function loadProxy(){ try{ return localStorage.getItem(PROXY_KEY)||''; }catch{ return ''; } }
 function saveProxy(u){ try{ localStorage.setItem(PROXY_KEY,u); }catch{} }
@@ -309,6 +348,10 @@ function initSetup(){
     if(!v.startsWith('https://script.google.com')){ inp.style.outline='2px solid var(--crit)'; return; }
     inp.style.outline='';
     PROXY=v; saveProxy(v); banner.style.display='none'; fetchAll();
+  };
+  document.getElementById('changeUrlBtn').onclick = ()=>{
+    try{ localStorage.removeItem(PROXY_KEY); }catch{}
+    PROXY=''; inp.value=''; banner.style.display='block'; setStatus('idle');
   };
   document.getElementById('clearBtn').onclick = ()=>{
     try{ localStorage.removeItem(PROXY_KEY); }catch{}
@@ -334,7 +377,7 @@ async function fetchAll(){
   if(!PROXY) return;
   setStatus('','Loading…');
   try{
-    const [daily, skus, ads, mix, returns, dailyCamps, dailyOrders, dailyReturns] = await Promise.all([
+    const [daily, skus, ads, mix, returns, dailyCamps, dailyOrders, dailyReturns, roasData, spendTrend, mynReturns] = await Promise.all([
       apiFetch('daily'),
       apiFetch('skus'),
       apiFetch('ads'),
@@ -343,8 +386,11 @@ async function fetchAll(){
       apiFetch('daily_camps'),
       apiFetch('daily_orders'),
       apiFetch('daily_returns'),
+      apiFetch('myn_roas'),
+      apiFetch('myn_spend_trend'),
+      apiFetch('myn_sku_returns'),
     ]);
-    D = { daily, skus, ads, mix, returns, dailyCamps, dailyOrders, dailyReturns };
+    D = { daily, skus, ads, mix, returns, dailyCamps, dailyOrders, dailyReturns, roasData, spendTrend, mynReturns };
     setStatus('live', 'Live · '+new Date().toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit'}));
     render();
   } catch(e){
@@ -375,20 +421,16 @@ function chLabel(ch){
 
 // ── stats ────────────────────────────────────────────────────────────────────
 function updateStats(){
-  // revenue from daily (already per-channel, no double-count risk)
   let totalAmz=0, totalMyn=0;
   D.daily.forEach(r=>{ if(r.channel==='Amazon') totalAmz+=+r.net_revenue; else totalMyn+=+r.net_revenue; });
   const total=totalAmz+totalMyn;
 
-  // orders & units from mix (uses COUNT DISTINCT order_id — no SKU double-counting)
   let ordsAmz=0, ordsMyn=0, unitsAmz=0, unitsMyn=0;
   D.mix.forEach(r=>{
     if(r.channel==='Amazon'){ ordsAmz+=+r.orders; unitsAmz+=(+r.units_sold||+r.orders); }
     else { ordsMyn+=+r.orders; unitsMyn+=(+r.units_sold||+r.orders); }
   });
   const ords  = ordsAmz + ordsMyn;
-
-  // units from mix (channel_orders grouped by channel — no cross-channel double counting)
   const units = unitsAmz + unitsMyn;
 
   const retd  = D.skus.reduce((s,r)=>s+(+r.units_returned),0);
@@ -418,11 +460,221 @@ function updateStats(){
     (+avgAcos<20?'Healthy':+avgAcos<40?'Watch':'High')+'</span>');
 }
 
+// ── Ad ROAS card (Myntra) ────────────────────────────────────────────────────
+function buildRoas(){
+  const valEl   = document.getElementById('roas-val');
+  const metaEl  = document.getElementById('roas-meta');
+  const totElEl = document.getElementById('roas-totals');
+
+  const r = D.roasData && D.roasData[0];
+  if(!r){
+    valEl.textContent  = '–';
+    metaEl.textContent = 'No data for this range';
+    totElEl.textContent = '';
+    return;
+  }
+
+  const spend   = +r.total_spend   || 0;
+  const revenue = +r.total_revenue || 0;
+  const nDays   = +r.n_days        || 0;
+  const today = new Date(); today.setHours(0,0,0,0);
+  const windowStart = new Date(today); windowStart.setDate(today.getDate() - rangeDays);
+  const yesterday = new Date(today); yesterday.setDate(today.getDate() - 1);
+  const mDays = Math.max(0, Math.round((yesterday - windowStart) / 86400000) + 1);
+
+  const fromLbl = r.date_from ? String(r.date_from).slice(0,10) : '—';
+  const toLbl   = r.date_to   ? String(r.date_to).slice(0,10)   : '—';
+
+  if(spend === 0 || nDays === 0){
+    valEl.textContent = '–';
+  } else {
+    valEl.textContent = (revenue / spend).toFixed(2) + 'x';
+  }
+
+  metaEl.textContent  = fromLbl + ' – ' + toLbl + ' · ' + nDays + ' of ' + mDays + ' days have data';
+  totElEl.textContent = 'Spend ₹' + fmt(spend) + '  ·  Revenue ₹' + fmt(revenue);
+}
+
+// ── Myntra Ad Spend Trend ────────────────────────────────────────────────────
+let spendView = 'day';
+
+function setSpendView(v){
+  spendView = v;
+  document.getElementById('spendDayBtn').classList.toggle('active', v==='day');
+  document.getElementById('spendWeekBtn').classList.toggle('active', v==='week');
+  buildSpendTrend();
+}
+
+function buildSpendTrend(){
+  const svg   = document.getElementById('spendChart');
+  const sumEl = document.getElementById('spend-summary');
+  if(!svg || !sumEl) return;
+
+  const raw = D.spendTrend;
+  if(!raw || !raw.length){
+    svg.innerHTML = `<text x="50%" y="50%" text-anchor="middle" dominant-baseline="middle" font-size="13" fill="var(--t3)">No data for this range</text>`;
+    svg.setAttribute('viewBox','0 0 400 160');
+    sumEl.textContent = '';
+    return;
+  }
+
+  const daysWithData = raw.filter(r => r.spend !== null && r.spend !== '').length;
+  const M            = raw.length;
+  const totalSpend   = raw.reduce((s,r) => s + (r.spend !== null && r.spend !== '' ? +r.spend : 0), 0);
+  sumEl.textContent  = 'Total spend ₹' + fmt(totalSpend) + '  ·  ' + daysWithData + ' of ' + M + ' days have data';
+
+  if(spendView === 'day'){
+    drawSpendDay(svg, raw);
+  } else {
+    drawSpendWeek(svg, raw);
+  }
+}
+
+function drawSpendDay(svg, raw){
+  const W = svg.getBoundingClientRect().width || 400, H = 160;
+  const PAD = {t:10, r:12, b:28, l:48};
+  const cs  = getComputedStyle(document.documentElement);
+  const grid = cs.getPropertyValue('--grid').trim();
+  const t3   = cs.getPropertyValue('--t3').trim();
+  const myn  = cs.getPropertyValue('--myn').trim();
+
+  const vals = raw.map(r => r.spend !== null && r.spend !== '' ? +r.spend : null);
+  const maxV = Math.max(...vals.filter(v => v !== null), 1);
+  const n    = raw.length;
+  const xS   = i => PAD.l + i / (n - 1 || 1) * (W - PAD.l - PAD.r);
+  const yS   = v => PAD.t + (1 - v / maxV) * (H - PAD.t - PAD.b);
+
+  let els = '';
+  for(let i = 0; i <= 3; i++){
+    const y = PAD.t + i / 3 * (H - PAD.t - PAD.b);
+    const v = maxV * (1 - i / 3);
+    els += `<line x1="${PAD.l}" y1="${y}" x2="${W-PAD.r}" y2="${y}" stroke="${grid}" stroke-width="1"/>`;
+    els += `<text x="${PAD.l-5}" y="${y+4}" text-anchor="end" font-size="10" fill="${t3}">₹${fmt(v)}</text>`;
+  }
+  raw.forEach((r,i) => {
+    if(i % Math.ceil(n/6) !== 0 && i !== n-1) return;
+    els += `<text x="${xS(i)}" y="${H-6}" text-anchor="middle" font-size="10" fill="${t3}">${r.date.slice(5).replace('-','/')}</text>`;
+  });
+
+  // segments of consecutive non-null points
+  let segments = [], seg = [];
+  vals.forEach((v,i) => {
+    if(v !== null){ seg.push(i); }
+    else { if(seg.length){ segments.push(seg); seg=[]; } }
+  });
+  if(seg.length) segments.push(seg);
+
+  segments.forEach(s => {
+    const d = s.map((i,j) => `${j===0?'M':'L'}${xS(i).toFixed(1)},${yS(vals[i]).toFixed(1)}`).join(' ');
+    els += `<path d="${d}" fill="none" stroke="${myn}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+    [s[0], s[s.length-1]].forEach(i => {
+      els += `<circle cx="${xS(i)}" cy="${yS(vals[i])}" r="3" fill="${myn}"/>`;
+    });
+  });
+
+  raw.forEach((r,i) => {
+    const slotW = n > 1 ? (W - PAD.l - PAD.r) / (n - 1) : W - PAD.l - PAD.r;
+    els += `<rect class="spend-hit" data-i="${i}" x="${xS(i) - slotW/2}" y="${PAD.t}" width="${slotW}" height="${H-PAD.t-PAD.b}" fill="transparent"/>`;
+  });
+
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.innerHTML = els;
+  attachSpendTip(svg, raw, vals, xS, yS);
+}
+
+function drawSpendWeek(svg, raw){
+  const W = svg.getBoundingClientRect().width || 400, H = 160;
+  const PAD = {t:10, r:12, b:28, l:48};
+  const cs  = getComputedStyle(document.documentElement);
+  const grid = cs.getPropertyValue('--grid').trim();
+  const t3   = cs.getPropertyValue('--t3').trim();
+  const myn  = cs.getPropertyValue('--myn').trim();
+
+  const weekMap = {};
+  raw.forEach(r => {
+    const d   = new Date(r.date);
+    const dow = (d.getDay() + 6) % 7;
+    const mon = new Date(d); mon.setDate(d.getDate() - dow);
+    const key = mon.toISOString().slice(0,10);
+    if(!weekMap[key]) weekMap[key] = {total:0, count:0, days:0};
+    weekMap[key].days++;
+    if(r.spend !== null && r.spend !== ''){
+      weekMap[key].total += +r.spend;
+      weekMap[key].count++;
+    }
+  });
+
+  const weeks = Object.keys(weekMap).sort().map(k => ({key:k, ...weekMap[k]}));
+  if(!weeks.length){
+    svg.innerHTML = `<text x="50%" y="50%" text-anchor="middle" dominant-baseline="middle" font-size="13" fill="${t3}">No data</text>`;
+    svg.setAttribute('viewBox','0 0 400 160');
+    return;
+  }
+
+  const firstKey = weeks[0].key, lastKey = weeks[weeks.length-1].key;
+  weeks.forEach(w => { w.partial = (w.key===firstKey || w.key===lastKey || w.days < 7); });
+
+  const maxV = Math.max(...weeks.map(w => w.total), 1);
+  const n    = weeks.length;
+  const bW   = Math.max(4, (W - PAD.l - PAD.r) / n - 4);
+  const xC   = i => PAD.l + (i + 0.5) * ((W - PAD.l - PAD.r) / n);
+  const yS   = v => PAD.t + (1 - v / maxV) * (H - PAD.t - PAD.b);
+
+  let els = '';
+  for(let i = 0; i <= 3; i++){
+    const y = PAD.t + i/3*(H-PAD.t-PAD.b);
+    const v = maxV*(1-i/3);
+    els += `<line x1="${PAD.l}" y1="${y}" x2="${W-PAD.r}" y2="${y}" stroke="${grid}" stroke-width="1"/>`;
+    els += `<text x="${PAD.l-5}" y="${y+4}" text-anchor="end" font-size="10" fill="${t3}">₹${fmt(v)}</text>`;
+  }
+
+  weeks.forEach((w,i) => {
+    const cx = xC(i);
+    if(w.count === 0) return;
+    const barH = H - PAD.t - PAD.b - (yS(w.total) - PAD.t);
+    const barY = yS(w.total);
+    const color = w.partial ? myn + '70' : myn;
+    els += `<rect x="${cx-bW/2}" y="${barY}" width="${bW}" height="${barH}" rx="2" fill="${color}"/>`;
+    if(i % Math.ceil(n/5) === 0 || i === n-1){
+      els += `<text x="${cx}" y="${H-6}" text-anchor="middle" font-size="10" fill="${t3}">${w.key.slice(5).replace('-','/')}</text>`;
+    }
+    els += `<rect class="spend-week-hit" data-i="${i}" x="${cx-bW/2-4}" y="${PAD.t}" width="${bW+8}" height="${H-PAD.t-PAD.b}" fill="transparent"/>`;
+  });
+
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.innerHTML = els;
+
+  const tip = document.getElementById('tip');
+  svg.querySelectorAll('.spend-week-hit').forEach(el => {
+    el.addEventListener('mouseenter', e => {
+      const w = weeks[+el.dataset.i];
+      tip.style.display='block';
+      tip.innerHTML=`<b>Week of ${w.key}</b><br>Spend ₹${w.total.toLocaleString('en-IN',{maximumFractionDigits:0})}<br>${w.count} of ${w.days} days have data${w.partial?'<br><i>Partial week</i>':''}`;
+    });
+    el.addEventListener('mousemove', e => { tip.style.left=e.clientX+'px'; tip.style.top=e.clientY+'px'; });
+    el.addEventListener('mouseleave', () => { tip.style.display='none'; });
+  });
+}
+
+function attachSpendTip(svg, raw, vals, xS, yS){
+  const tip = document.getElementById('tip');
+  svg.querySelectorAll('.spend-hit').forEach(el => {
+    el.addEventListener('mouseenter', e => {
+      const i = +el.dataset.i;
+      tip.style.display='block';
+      tip.innerHTML = vals[i] !== null
+        ? `<b>${raw[i].date}</b><br>Spend ₹${(+raw[i].spend).toLocaleString('en-IN',{maximumFractionDigits:0})}`
+        : `<b>${raw[i].date}</b><br><i>No data</i>`;
+    });
+    el.addEventListener('mousemove', e => { tip.style.left=e.clientX+'px'; tip.style.top=e.clientY+'px'; });
+    el.addEventListener('mouseleave', () => { tip.style.display='none'; });
+  });
+}
+
 // ── channel mix ──────────────────────────────────────────────────────────────
 function buildMix(){
   const wrap = document.getElementById('mixWrap');
   const totalRev = D.mix.reduce((s,r)=>s+(+r.net_revenue),0);
-  const totalOrd = D.mix.reduce((s,r)=>s+(+r.orders),0);
   wrap.innerHTML = D.mix.map(r=>{
     const revPct = totalRev>0?(+r.net_revenue/totalRev*100).toFixed(0):0;
     const color  = r.channel==='Amazon'?'var(--amz)':'var(--myn)';
@@ -560,17 +812,29 @@ function buildAds(){
 // ── returns table ────────────────────────────────────────────────────────────
 function buildReturns(){
   const tbody=document.getElementById('retTbody');
-  if(!D.returns.length){ tbody.innerHTML='<tr><td colspan="5" style="color:var(--t3);text-align:center;padding:20px">No returns data</td></tr>'; return; }
-  tbody.innerHTML=D.returns.map(r=>{
-    const rr=+(r.return_rate_pct||0);
-    const rrClass=rr<10?'rr-low':rr<20?'rr-mid':'rr-high';
-    const rrW=Math.min(60,rr/50*60);
+  // Amazon-only rows: unchanged logic (old endpoint). Myntra rows: new order-line based endpoint.
+  const amzRows=(D.returns||[]).filter(r=>String(r.channels||'')==='Amazon').map(r=>({
+    sku:r.sku, channels:'Amazon', orders:r.orders, ret:r.units_returned, rto:null,
+    rate:(r.return_rate_pct===null||r.return_rate_pct===undefined||r.return_rate_pct==='')?null:+r.return_rate_pct
+  }));
+  const mynRows=(D.mynReturns||[]).map(r=>{
+    const o=+r.orders||0;
+    return { sku:r.sku, channels:'Myntra', orders:o, ret:+r.returned||0, rto:+r.rto||0,
+      rate:o===0?null:(+r.return_rate_pct) };
+  });
+  const rows=amzRows.concat(mynRows).sort((a,b)=>(b.rate===null?-1:b.rate)-(a.rate===null?-1:a.rate)).slice(0,20);
+  if(!rows.length){ tbody.innerHTML='<tr><td colspan="6" style="color:var(--t3);text-align:center;padding:20px">No returns data</td></tr>'; return; }
+  tbody.innerHTML=rows.map(r=>{
+    const rr=r.rate;
+    const rrClass=rr===null?'rr-low':rr<10?'rr-low':rr<20?'rr-mid':'rr-high';
+    const rrW=rr===null?0:Math.min(60,rr/50*60);
     return `<tr>
       <td style="font-family:monospace;font-size:12px">${r.sku}</td>
       <td><span class="ch-pill ${chClass(r.channels)}">${chLabel(r.channels)}</span></td>
       <td class="r">${r.orders}</td>
-      <td class="r">${r.units_returned}</td>
-      <td><div class="rr-bar-wrap"><div class="rr-bar ${rrClass}" style="width:${rrW}px"></div><span class="rr-val">${rr.toFixed(1)}%</span></div></td>
+      <td class="r">${r.ret}</td>
+      <td class="r">${r.rto===null?'–':r.rto}</td>
+      <td><div class="rr-bar-wrap"><div class="rr-bar ${rrClass}" style="width:${rrW}px"></div><span class="rr-val">${rr===null?'–':rr.toFixed(1)+'%'}</span></div></td>
     </tr>`;
   }).join('');
 }
@@ -658,6 +922,8 @@ function render(){
   drawLine();
   drawBar();
   buildAds();
+  buildRoas();
+  buildSpendTrend();
   buildReturns();
   buildDailyCamps();
   buildDailyOrders();
@@ -672,8 +938,10 @@ document.getElementById('rangeTabs').addEventListener('click',e=>{
   e.target.classList.add('active');
   if(PROXY) fetchAll();
 });
-window.addEventListener('resize',()=>{ if(D){ drawLine(); drawBar(); } });
+window.addEventListener('resize',()=>{ if(D){ drawLine(); drawBar(); drawSpendDay(document.getElementById('spendChart'), D.spendTrend||[]); } });
 
 initSetup();
 if(PROXY) fetchAll();
 </script>
+
+</body></html>
